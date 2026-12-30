@@ -255,3 +255,22 @@ def costruisci_unita(blocks, percorsi):
 
     return unita
 
+def unita_markdown(blocks, versione_api):
+
+    documento = {
+        "pandoc-api-version": versione_api,
+        "meta": {},
+        "blocks": blocks
+    }
+
+    risultato = subprocess.run(
+        ["pandoc", "-f", "json", "-t", "markdown",
+         "--wrap=none"],
+        input=json.dumps(documento, ensure_ascii=False),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True
+    )
+
+    return risultato.stdout.strip()
