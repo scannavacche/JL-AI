@@ -13,6 +13,27 @@ from collections import Counter
 from statistics import mean, median, quantiles
 
 
+# Collaudo 13b — Classificazione dei blocchi adiacenti
+
+def natura_blocco(blocco):
+    tipo = blocco["t"]
+
+    if tipo != "Para":
+        return tipo
+
+    if formula_isolata(blocco):
+        return "Para_formula_isolata"
+
+    frequenze = Counter()
+    visita(blocco, frequenze)
+
+    if frequenze["Math"] > 0:
+        return "Para_con_matematica"
+
+    return "Para_senza_matematica"
+
+
+
 # Collaudo 13a — predicato sintattico, non interpretazione semantica.
 # Riconosce soltanto Para con un unico inline Math di tipo DisplayMath.
 # La chiamata nel main riguarda i blocchi di primo livello; non visita i figli.
@@ -396,7 +417,8 @@ print("\nPERCORSI GERARCHICI DEI BLOCCHI\n")
 percorsi = costruisci_percorsi(blocks)
 
 for i in [0, 1, 15, 19, 20, 25, 26, 28, 29, 427]:
-
+    if i >= len(percorsi):
+        continue
     percorso = " / ".join(
         identificatore
         for livello, identificatore in percorsi[i]
@@ -516,4 +538,95 @@ print("\nPrime 10 formule isolate:")
 
 for i in isolate[:10]:
     print(f"{i:4d} {blocks[i]['c'][0]['c'][1]}")
+
+# ============================================================
+# COLLAUDO 13b - Natura dei blocchi adiacenti
+# ============================================================
+
+print("\nNATURA DEI BLOCCHI ADIACENTI ALLE FORMULE")
+
+natura_precedenti = Counter()
+natura_successivi = Counter()
+
+for i in isolate:
+
+    if i > 0:
+        relazione = (
+            "stessa sezione"
+            if percorsi[i - 1] == percorsi[i]
+            else "altra sezione"
+        )
+
+        natura_precedenti[
+            (natura_blocco(blocks[i - 1]), relazione)
+        ] += 1
+
+    if i + 1 < len(blocks):
+        relazione = (
+            "stessa sezione"
+            if percorsi[i + 1] == percorsi[i]
+            else "altra sezione"
+        )
+
+        natura_successivi[
+            (natura_blocco(blocks[i + 1]), relazione)
+        ] += 1
+
+print("\nBlocchi precedenti:")
+
+for (natura, relazione), numero in natura_precedenti.most_common():
+    print(f"{natura:28s} {relazione:16s} {numero:5d}")
+
+print("\nBlocchi successivi:")
+
+for (natura, relazione), numero in natura_successivi.most_common():
+    print(f"{natura:28s} {relazione:16s} {numero:5d}")
+
+print("\nTotale precedenti:", sum(natura_precedenti.values()))
+print("Totale successivi:", sum(natura_successivi.values()))
+
+# ============================================================
+# COLLAUDO 13c - Formule isolate consecutive
+# ============================================================
+
+print("\nFORMULE ISOLATE CONSECUTIVE")
+
+for i in isolate:
+
+    if i > 0 and formula_isolata(blocks[i - 1]):
+
+        print(f"\nFormule consecutive: {i - 1}, {i}")
+
+        for j in range(max(0, i - 2),
+                       min(len(blocks), i + 2)):
+
+            print(f"\nBLOCCO {j} - {natura_blocco(blocks[j])}")
+            print(blocco_markdown(
+                blocks[j],
+                ast["pandoc-api-version"]
+            ))
+
+# ============================================================
+# COLLAUDO 13d - Formule precedute da blocchi non Para
+# ============================================================
+
+print("\nFORMULE PRECEDUTE DA BLOCCHI NON PARA")
+
+for i in isolate:
+
+    if i == 0:
+        continue
+
+    if blocks[i - 1]["t"] == "Para":
+        continue
+
+    print(f"\nFormula isolata: {i}")
+
+    for j in range(i - 1, min(len(blocks), i + 2)):
+
+        print(f"\nBLOCCO {j} - {natura_blocco(blocks[j])}")
+        print(blocco_markdown(
+            blocks[j],
+            ast["pandoc-api-version"]
+        ))
 
