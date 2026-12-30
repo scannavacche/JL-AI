@@ -224,3 +224,34 @@ def natura_blocco(blocco):
         return "Para_con_matematica"
 
     return "Para_senza_matematica"
+
+# Collaudo 14 — costruzione delle unità informative elementari.
+# Una formula isolata viene aggregata all'unità precedente
+# soltanto se appartiene alla stessa sezione.
+# Gli intervalli semiaperti preservano la sequenza originale
+# senza copiare né modificare i blocchi AST.
+
+def costruisci_unita(blocks, percorsi):
+
+    unita = []
+
+    for i, blocco in enumerate(blocks):
+
+        if (
+            unita
+            and formula_isolata(blocco)
+            and percorsi[i] == percorsi[i - 1]
+        ):
+
+            inizio, fine, percorso = unita[-1]
+
+            unita[-1] = (inizio, i + 1, percorso)
+
+        else:
+
+            unita.append(
+                (i, i + 1, percorsi[i])
+            )
+
+    return unita
+
