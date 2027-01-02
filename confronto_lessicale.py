@@ -196,3 +196,130 @@ for parola, n in residuo_pdf.most_common():
 print("\nBilancio residuo MD:", sum(residuo_md.values()))
 print("Bilancio residuo PDF:", sum(residuo_pdf.values()))
 
+# COLLAUDO 19e - Normalizzazione selettiva PDF
+
+def lessico_pdf(escludi_math=False, desillaba=False):
+
+    risultato = [Counter() for _ in ancore]
+
+    flags = pymupdf.TEXTFLAGS_DICT
+
+    if desillaba:
+        flags |= pymupdf.TEXT_DEHYPHENATE
+
+    fonts = Counter()
+    linee = 0
+
+    for p, pagina in enumerate(doc):
+
+        for blocco in pagina.get_text(
+            "dict", flags=flags
+        )["blocks"]:
+
+            if blocco["type"] != 0:
+                continue
+
+            for linea in blocco["lines"]:
+
+                linee += 1
+                y = linea["bbox"][1]
+
+                i = bisect_right(chiavi, (p, y)) - 1
+
+                if i < 0:
+                    continue
+
+                originale = "".join(
+                    s["text"] for s in linea["spans"]
+                )
+
+                if (abs(y - 768.50) < 0.1
+                        and originale.strip() == str(p + 1)):
+                    continue
+
+                frammenti = []
+
+                for span in linea["spans"]:
+
+                    font = span["font"]
+                    fonts[font] += len(span["text"])
+
+                    matematico = (
+                        "latinmodernmath" in font.casefold()
+                    )
+
+                    if escludi_math and matematico:
+                        frammenti.append(" ")
+                    else:
+                        frammenti.append(span["text"])
+
+                risultato[i].update(
+                    parole("".join(frammenti))
+                )
+
+    return risultato, fonts, linee
+
+
+print("\nCOLLAUDO 19e - NORMALIZZAZIONE PDF\n")
+
+print(f"{'Variante':22s} {'Linee':>6s} "
+      f"{'MD':>5s} {'PDF':>5s} {'Comuni':>6s} "
+      f"{'R_MD':>7s} {'R_PDF':>7s}")
+
+for nome, m, d in [
+    ("Originale", False, False),
+    ("Separazione math", True, False),
+    ("Desillabazione", False, True),
+    ("Combinata", True, True)
+]:
+
+    risultato, fonts, linee = lessico_pdf(m, d)
+
+    na = sum(sum(a.values()) for a in md)
+    nb = sum(sum(b.values()) for b in risultato)
+
+    comuni = sum(
+        sum((a & b).values())
+        for a, b in zip(md, risultato)
+    )
+
+    print(
+        f"{nome:22s} {linee:6d} "
+        f"{na:5d} {nb:5d} {comuni:6d} "
+        f"{comuni / na:7.2%} "
+        f"{comuni / nb:7.2%}"
+    )
+
+print("\nCENSIMENTO DEI FONT\n")
+
+for font, n in fonts.most_common():
+    print(f"{font:35s} {n:6d}")
+
+pdf_math, _, _ = lessico_pdf(True, False)
+
+mancanti = Counter()
+eccedenti = Counter()
+
+print("\nRESIDUI DOPO SEPARAZIONE MATEMATICA\n")
+
+for i, (a, b) in enumerate(zip(md, pdf_math)):
+
+    dm = a - b
+    dp = b - a
+
+    mancanti.update(dm)
+    eccedenti.update(dp)
+
+    if dm or dp:
+        print(f"\nSEZIONE {i} - {titoli[i]}")
+        print("Solo MD: ", dict(dm))
+        print("Solo PDF:", dict(dp))
+
+print("\nRESIDUO MD COMPLESSIVO")
+
+for parola, n in mancanti.most_common():
+    print(f"{parola:25s} {n:4d}")
+
+print("\nTotale MD:", sum(mancanti.values()))
+print("Totale PDF:", sum(eccedenti.values()))
+
